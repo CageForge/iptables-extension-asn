@@ -8,8 +8,7 @@ Build-Depends: debhelper-compat (= 13),
                automake,
                libtool,
                pkg-config,
-               linux-headers-generic | linux-headers,
-               iptables-dev,
+               linux-headers-generic | linux-headers-amd64 | linux-headers,
                libxtables-dev
 Standards-Version: 4.6.0
 Homepage: https://github.com/username/xt_asn
