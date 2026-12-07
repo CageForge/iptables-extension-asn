@@ -1,6 +1,6 @@
 ---
 Language: Cpp
-BasedOnStyle: Linux
+BasedOnStyle: LLVM
 IndentWidth: 8
 UseTab: Always
 BreakBeforeBraces: Linux
@@ -14,3 +14,6 @@ AlignTrailingComments: true
 SpaceBeforeParens: ControlStatements
 Cpp11BracedListStyle: false
 Standard: c++03
+# kernel code is include-order sensitive
+SortIncludes: Never
+ReflowComments: false

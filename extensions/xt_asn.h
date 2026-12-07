@@ -14,11 +14,11 @@
 #define _LINUX_NETFILTER_XT_asn_H 1
 
 enum {
-	XT_asn_SRC = 1 << 0,	/* Perform check on Source IP */
-	XT_asn_DST = 1 << 1,	/* Perform check on Destination IP */
-	XT_asn_INV = 1 << 2,	/* Negate the condition */
+	XT_asn_SRC = 1 << 0, /* Perform check on Source IP */
+	XT_asn_DST = 1 << 1, /* Perform check on Destination IP */
+	XT_asn_INV = 1 << 2, /* Negate the condition */
 
-	XT_asn_MAX = 15,	/* Maximum of ASNs */
+	XT_asn_MAX = 15, /* Maximum of ASNs */
 };
 
 /* Yup, an address range will be passed in with host-order */
