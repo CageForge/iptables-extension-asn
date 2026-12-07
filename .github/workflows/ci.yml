@@ -15,7 +15,7 @@ env:
 jobs:
   lint:
     name: Code Quality and Linting
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     
     steps:
     - uses: actions/checkout@v4
@@ -47,16 +47,16 @@ jobs:
     
     - name: Check code formatting
       run: |
-        find extensions/ -name "*.c" -o -name "*.h" | \
+        find extensions/ \( -name '*.c' -o -name '*.h' \) ! -name '*.mod.c' | \
         xargs clang-format --dry-run --Werror
 
   build-autotools:
     name: Build with Autotools
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
-        ubuntu-version: [20.04, 22.04]
-        kernel-version: [5.4, 5.15, 6.2]
+        runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04]
     
     steps:
     - uses: actions/checkout@v4
@@ -70,7 +70,6 @@ jobs:
           automake \
           libtool \
           pkg-config \
-          iptables-dev \
           libxtables-dev \
           bgpdump \
           libtext-csv-xs-perl \
@@ -79,8 +78,8 @@ jobs:
     
     - name: Install kernel headers
       run: |
-        # Install generic kernel headers for testing
-        sudo apt-get install -y linux-headers-generic
+        # configure builds against the running kernel
+        sudo apt-get install -y "linux-headers-$(uname -r)"
     
     - name: Build with autotools
       run: |
@@ -90,13 +89,13 @@ jobs:
     
     - name: Run tests
       run: |
-        make check || true  # Allow tests to fail in CI for now
+        make check
     
     - name: Check installation
       run: |
         sudo make install
         # Verify installation
-        test -f /usr/local/lib/xtables/libxt_asn.so
+        test -f "$(pkg-config --variable=xtlibdir xtables)/libxt_asn.so"
         test -f /usr/local/bin/update-asndata.sh
         test -f /usr/local/bin/download-asndata.sh
 
@@ -114,7 +113,6 @@ jobs:
           build-essential \
           cmake \
           pkg-config \
-          iptables-dev \
           libxtables-dev \
           linux-headers-generic \
           bgpdump \
@@ -139,14 +137,19 @@ jobs:
     - name: Run tests with CMake
       run: |
         cd build
-        ctest --output-on-failure || true
+        ctest --output-on-failure -E 'userspace_lib_test|integration_test'
 
   package-debian:
     name: Build Debian Package
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        distribution: [ubuntu:20.04, ubuntu:22.04, debian:11, debian:12]
+        include:
+          - { distribution: 'ubuntu:20.04', name: ubuntu-20.04, headers: linux-headers-generic, apt: '-t focal-backports' }
+          - { distribution: 'ubuntu:22.04', name: ubuntu-22.04, headers: linux-headers-generic }
+          - { distribution: 'debian:11', name: debian-11, headers: linux-headers-amd64 }
+          - { distribution: 'debian:12', name: debian-12, headers: linux-headers-amd64 }
     
     container:
       image: ${{ matrix.distribution }}
@@ -154,18 +157,21 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     
+    - name: Use the archived Debian 11 security repository
+      if: matrix.name == 'debian-11'
+      run: sed -Ei 's#http://[^ ]+/debian-security#http://archive.debian.org/debian-security#' /etc/apt/sources.list
+    
     - name: Install build dependencies
       run: |
         apt-get update
-        apt-get install -y \
+        apt-get install -y ${{ matrix.apt }} \
           debhelper-compat \
           autotools-dev \
           autoconf \
           automake \
           libtool \
           pkg-config \
-          linux-headers-generic \
-          iptables-dev \
+          ${{ matrix.headers }} \
           libxtables-dev \
           bgpdump \
           libtext-csv-xs-perl \
@@ -177,33 +183,14 @@ jobs:
     
     - name: Build package
       run: |
-        dpkg-buildpackage -us -uc -b
+        KDIR=$(ls -d /lib/modules/*/build | tail -n1) dpkg-buildpackage -us -uc -b
+        mkdir dist && cp ../*.deb dist/
     
     - name: Upload package artifacts
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
-        name: debian-packages-${{ matrix.distribution }}
-        path: ../*.deb
-
-  security-scan:
-    name: Security Scanning
-    runs-on: ubuntu-latest
-    
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Run Bandit security scan
-      uses: securecodewarrior/github-action-add-bandit-sarif@v1.1.0
-      with:
-        sarif-file: bandit-results.sarif
-        severity-threshold: medium
-      continue-on-error: true
-    
-    - name: Upload SARIF results
-      uses: github/codeql-action/upload-sarif@v2
-      with:
-        sarif_file: bandit-results.sarif
-      continue-on-error: true
+        name: debian-packages-${{ matrix.name }}
+        path: dist/*.deb
 
   integration-test:
     name: Integration Testing
@@ -221,13 +208,12 @@ jobs:
           automake \
           libtool \
           pkg-config \
-          iptables-dev \
           libxtables-dev \
-          linux-headers-generic \
           bgpdump \
           libtext-csv-xs-perl \
           libnet-ip-perl \
           libnet-netmask-perl
+        sudo apt-get install -y "linux-headers-$(uname -r)"
     
     - name: Build project
       run: |
@@ -238,13 +224,14 @@ jobs:
     
     - name: Run integration tests
       run: |
+        sudo depmod -a
+        sudo modprobe xt_asn
         cd tests
-        # Run tests that don't require kernel module loading
-        ./test_userspace.sh || echo "Some userspace tests failed"
-        ./test_asn_data.sh || echo "Some ASN data tests failed"
+        sudo ./test_userspace.sh
+        ./test_asn_data.sh
     
     - name: Upload test results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       if: always()
       with:
         name: test-results
@@ -263,16 +250,18 @@ jobs:
         sudo apt-get install -y \
           pandoc \
           texlive-latex-base \
+          texlive-latex-recommended \
+          texlive-xetex \
           texlive-fonts-recommended
     
     - name: Build documentation
       run: |
         # Convert markdown to other formats
-        pandoc README.md -o README.pdf || echo "PDF generation failed"
-        pandoc INSTALL.md -o INSTALL.pdf || echo "PDF generation failed"
+        pandoc README.md --pdf-engine=xelatex -o README.pdf
+        pandoc INSTALL.md --pdf-engine=xelatex -o INSTALL.pdf
     
     - name: Upload documentation
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: documentation
         path: |
@@ -290,7 +279,7 @@ jobs:
     - uses: actions/checkout@v4
     
     - name: Download all artifacts
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v4
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
