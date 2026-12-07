@@ -33,6 +33,7 @@ override_dh_auto_install:
 	install -m 755 asn/update-asndata.sh $(CURDIR)/debian/xtables-addons-asn/usr/bin/
 	install -m 755 asn/download-asndata.sh $(CURDIR)/debian/xtables-addons-asn/usr/bin/
 	install -m 755 asn/xt_asn_build $(CURDIR)/debian/xtables-addons-asn/usr/bin/
+	install -m 755 asn/nft-asn $(CURDIR)/debian/xtables-addons-asn/usr/bin/
 	
 	# Install Perl scripts
 	install -d $(CURDIR)/debian/xtables-addons-asn/usr/share/xt_asn

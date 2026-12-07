@@ -13,6 +13,15 @@ env:
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
+  nftables-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install nftables
+      run: sudo apt-get update && sudo apt-get install -y nftables
+    - name: Test nft-asn in a network namespace
+      run: sudo tests/test_nft_asn.sh
+
   lint:
     name: Code Quality and Linting
     runs-on: ubuntu-latest

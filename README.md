@@ -90,7 +90,40 @@ sudo nano /usr/local/bin/download-asndata.sh  # Set ASN_DATA_URL
 sudo /usr/local/bin/download-asndata.sh
 ```
 
-## 📖 Usage
+## 🧱 nftables
+
+nftables needs no kernel module: it matches interval sets natively. `asn/nft-asn` (Python 3, standard library only) turns ASN data into sets named `as<N>_v4` and `as<N>_v6`.
+
+```bash
+curl -fsSo /tmp/ip2asn.tsv.gz https://iptoasn.com/data/ip2asn-combined.tsv.gz
+```
+
+```bash
+asn/nft-asn -f /tmp/ip2asn.tsv.gz AS13335 AS24940 | sudo nft -f -
+```
+
+Without `-f` it reads `/var/lib/xt_asn/asn.csv`, the output of `update-asndata.sh`.
+
+Sets are visible only inside their own table (`inet asn` by default, change with `-t 'inet filter'`), so put the rules there:
+
+```bash
+sudo nft add chain inet asn input '{ type filter hook input priority -10; }'
+sudo nft add rule inet asn input ip saddr @as13335_v4 drop
+sudo nft add rule inet asn input ip6 saddr @as13335_v6 drop
+```
+
+| iptables | nftables |
+|---|---|
+| `-m asn --src-asn 13335` | `ip saddr @as13335_v4` |
+| `-m asn --dst-asn 13335` | `ip daddr @as13335_v4` |
+| `-m asn ! --src-asn 13335` | `ip saddr != @as13335_v4` |
+| `--src-asn 13335,24940` | one rule per set |
+
+To refresh, run the same `nft-asn` command again: the sets are replaced in one transaction and rules stay. If the data is broken or an ASN has no ranges, the command fails and the loaded sets are left as they were.
+
+Sets do not survive a reboot. Save the output to a file and `include` it from `/etc/nftables.conf`, before the rules that use the sets.
+
+## 📖 Usage (iptables)
 
 ### Basic Syntax
 
