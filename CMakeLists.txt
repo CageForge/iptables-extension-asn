@@ -139,6 +139,7 @@ install(PROGRAMS
     asn/update-asndata.sh
     asn/download-asndata.sh
     asn/xt_asn_build
+    asn/nft-asn
     DESTINATION ${CMAKE_INSTALL_PREFIX}/bin
 )
 

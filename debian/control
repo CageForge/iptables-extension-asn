@@ -27,7 +27,7 @@ Depends: ${shlibs:Depends},
          libnet-ip-perl,
          libnet-netmask-perl,
          wget | curl
-Recommends: cron | systemd-cron
+Recommends: cron | systemd-cron, nftables, python3
 Suggests: xtables-addons-asn-source
 Description: IPTables ASN filtering module
  This package provides an iptables/netfilter kernel module for filtering

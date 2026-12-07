@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Generate nftables interval sets for ASNs: nft-asn AS13335 24940 | nft -f -
+
+No kernel module needed. Output is one atomic transaction that declares and
+refills the sets as<N>_v4 / as<N>_v6; your rules that use them stay in place.
+"""
+import argparse
+import csv
+import gzip
+import ipaddress
+import re
+import sys
+
+
+def asn(text):
+    number = int(text.upper().removeprefix("AS"))
+    if not 0 < number < 2**32:  # 0 is "not routed" in the data
+        raise ValueError(text)
+    return number
+
+
+def table(text):
+    if not re.fullmatch(r"(inet|ip|ip6) [A-Za-z_]\w*", text):
+        raise ValueError(text)
+    return text
+
+
+def load(path, wanted):
+    """Read iptoasn TSV (start,end,asn,..) or update-asndata.sh CSV (start,end,int,int,asn,..)."""
+    ranges = {(n, v): [] for n in wanted for v in (4, 6)}
+    with open(path, "rb") as f:
+        opener = gzip.open if f.read(2) == b"\x1f\x8b" else open
+    with opener(path, "rt", encoding="utf-8", errors="replace", newline="") as f:
+        for line in f:
+            tsv = "\t" in line
+            row = line.split("\t") if tsv else next(csv.reader([line]), [])
+            column = 2 if tsv else 4
+            if len(row) <= column or not row[column].isdigit() or int(row[column]) not in wanted:
+                continue  # also skips AS-sets like {1,2}
+            start, end = ipaddress.ip_address(row[0]), ipaddress.ip_address(row[1])
+            ranges[int(row[column]), start.version].append((start, end))
+    return ranges
+
+
+def merge(ranges):
+    """nft rejects overlapping intervals; BGP data has many."""
+    merged = []
+    for start, end in sorted(ranges):
+        if merged and int(start) <= int(merged[-1][1]) + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("asns", nargs="+", type=asn, metavar="ASN")
+    parser.add_argument("-f", "--file", default="/var/lib/xt_asn/asn.csv", help="ASN data, plain or gzip (default: %(default)s)")
+    parser.add_argument("-t", "--table", default="inet asn", type=table, help="'family name' to hold the sets (default: '%(default)s')")
+    args = parser.parse_args()
+
+    try:
+        ranges = load(args.file, set(args.asns))
+    except (OSError, EOFError, ValueError) as error:
+        sys.exit(f"nft-asn: {args.file}: {error}")
+
+    # An unknown ASN or broken data must not silently empty a blocklist.
+    missing = [n for n in args.asns if not ranges[n, 4] and not ranges[n, 6]]
+    if missing:
+        sys.exit(f"nft-asn: no ranges in {args.file} for: " + ", ".join(f"AS{n}" for n in missing))
+
+    families = {"ip": (4,), "ip6": (6,), "inet": (4, 6)}[args.table.split()[0]]
+    print(f"add table {args.table}")
+    for number in dict.fromkeys(args.asns):
+        for version in families:
+            name = f"{args.table} as{number}_v{version}"
+            print(f"add set {name} {{ type ipv{version}_addr; flags interval; }}")
+            print(f"flush set {name}")
+            elements = [str(a) if a == b else f"{a}-{b}" for a, b in merge(ranges[number, version])]
+            if elements:
+                print(f"add element {name} {{ {', '.join(elements)} }}")
+
+
+if __name__ == "__main__":
+    main()
