@@ -226,6 +226,14 @@ jobs:
       run: |
         sudo depmod -a
         sudo modprobe xt_asn
+        # iptables reads a database for every ASN in a rule: build one from documentation prefixes
+        n=0
+        for asn in 15169 8075 13335 32934 16509; do
+          n=$((n+1))
+          echo "192.0.2.$n,192.0.2.$n,$((3221225984+n)),$((3221225984+n)),$asn,test"
+        done > /tmp/asn.csv
+        sudo mkdir -p /usr/share/xt_asn
+        sudo asn/xt_asn_build -D /usr/share/xt_asn /tmp/asn.csv
         cd tests
         sudo ./test_userspace.sh
         ./test_asn_data.sh
@@ -257,7 +265,8 @@ jobs:
     - name: Build documentation
       run: |
         # Convert markdown to other formats
-        pandoc README.md --pdf-engine=xelatex -o README.pdf
+        # leave the remote badge images out of the PDF: LaTeX cannot embed them
+        grep -v '!\[.*](http' README.md | pandoc -f markdown --pdf-engine=xelatex -o README.pdf
         pandoc INSTALL.md --pdf-engine=xelatex -o INSTALL.pdf
     
     - name: Upload documentation
