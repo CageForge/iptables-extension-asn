@@ -58,6 +58,8 @@ yesterday_date_with_day=$(date --date='1 days ago' '+%Y%m%d')
 
 # Get the directory where this script is located (for bgp_table_to_text.pl)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# installed layout: bin/update-asndata.sh, share/xt_asn/bgp_table_to_text.pl
+[ -f "$SCRIPT_DIR/bgp_table_to_text.pl" ] || SCRIPT_DIR="$SCRIPT_DIR/../share/xt_asn"
 
 # get ipv4 routing data for yesterday at 5 o'clock 
 echo "Downloading IPv4 BGP data for ${yesterday_date_with_day}..."
