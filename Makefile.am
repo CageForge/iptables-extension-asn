@@ -4,6 +4,7 @@ ACLOCAL_AMFLAGS  = -I m4
 SUBDIRS          = extensions
 
 man_MANS := xtables-addons-asn.8
+dist_bin_SCRIPTS = asn/update-asndata.sh asn/download-asndata.sh asn/xt_asn_build
 
 .PHONY: FORCE
 FORCE:

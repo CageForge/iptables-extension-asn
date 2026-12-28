@@ -25,11 +25,11 @@
 #include "compat_skbuff.h"
 #include "compat_xtnu.h"
 #if defined(CONFIG_IP6_NF_IPTABLES) || defined(CONFIG_IP6_NF_IPTABLES_MODULE)
-#	define WITH_IPV6 1
+#define WITH_IPV6 1
 #endif
 
-void *HX_memmem(const void *space, size_t spacesize,
-    const void *point, size_t pointsize)
+void *HX_memmem(const void *space, size_t spacesize, const void *point,
+		size_t pointsize)
 {
 	size_t i;
 

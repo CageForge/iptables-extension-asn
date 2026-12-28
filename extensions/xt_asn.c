@@ -66,7 +66,7 @@ static const size_t geoproto_size[] = {
 
 static struct asn_country_kernel *
 asn_add_node(const struct asn_country_user __user *umem_ptr,
-               enum asn_proto proto)
+	     enum asn_proto proto)
 {
 	struct asn_country_user umem;
 	struct asn_country_kernel *p;
@@ -82,8 +82,8 @@ asn_add_node(const struct asn_country_user __user *umem_ptr,
 	if (p == NULL)
 		return ERR_PTR(-ENOMEM);
 
-	p->count   = umem.count;
-	p->cc      = umem.cc;
+	p->count = umem.count;
+	p->cc = umem.cc;
 	size = p->count * geoproto_size[proto];
 	if (size == 0) {
 		/*
@@ -99,7 +99,8 @@ asn_add_node(const struct asn_country_user __user *umem_ptr,
 		}
 	}
 	if (copy_from_user(subnet,
-	    (const void __user *)(unsigned long)umem.subnets, size) != 0) {
+			   (const void __user *)(unsigned long)umem.subnets,
+			   size) != 0) {
 		ret = -EFAULT;
 		goto free_s;
 	}
@@ -114,9 +115,9 @@ asn_add_node(const struct asn_country_user __user *umem_ptr,
 
 	return p;
 
- free_s:
+free_s:
 	vfree(subnet);
- free_p:
+free_p:
 	kfree(p);
 	return ERR_PTR(ret);
 }
@@ -141,24 +142,23 @@ static void asn_try_remove_node(struct asn_country_kernel *p)
 }
 
 static struct asn_country_kernel *find_node(unsigned int cc,
-    enum asn_proto proto)
+					    enum asn_proto proto)
 {
 	struct asn_country_kernel *p;
 	spin_lock(&asn_lock);
 
-	list_for_each_entry_rcu(p, &asn_head[proto], list)
-		if (p->cc == cc) {
-			atomic_inc(&p->ref);
-			spin_unlock(&asn_lock);
-			return p;
-		}
+	list_for_each_entry_rcu(p, &asn_head[proto], list) if (p->cc == cc)
+	{
+		atomic_inc(&p->ref);
+		spin_unlock(&asn_lock);
+		return p;
+	}
 
 	spin_unlock(&asn_lock);
 	return NULL;
 }
 
-static inline int
-ipv6_cmp(const struct in6_addr *p, const struct in6_addr *q)
+static inline int ipv6_cmp(const struct in6_addr *p, const struct in6_addr *q)
 {
 	unsigned int i;
 
@@ -173,7 +173,7 @@ ipv6_cmp(const struct in6_addr *p, const struct in6_addr *q)
 }
 
 static bool asn_bsearch6(const struct asn_subnet6 *range,
-    const struct in6_addr *addr, int lo, int hi)
+			 const struct in6_addr *addr, int lo, int hi)
 {
 	int mid;
 
@@ -196,8 +196,7 @@ static bool asn_bsearch6(const struct asn_subnet6 *range,
 	return false;
 }
 
-static bool
-xt_asn_mt6(const struct sk_buff *skb, struct xt_action_param *par)
+static bool xt_asn_mt6(const struct sk_buff *skb, struct xt_action_param *par)
 {
 	const struct xt_asn_match_info *info = par->matchinfo;
 	const struct asn_country_kernel *node;
@@ -213,8 +212,9 @@ xt_asn_mt6(const struct sk_buff *skb, struct xt_action_param *par)
 	rcu_read_lock();
 	for (i = 0; i < info->count; i++) {
 		if ((node = info->mem[i].kernel) == NULL) {
-			printk(KERN_ERR "xt_asn: what the hell ?? '%c%c' isn't loaded into memory... skip it!\n",
-					COUNTRY(info->cc[i]));
+			printk(KERN_ERR "xt_asn: what the hell ?? '%c%c' isn't "
+					"loaded into memory... skip it!\n",
+			       COUNTRY(info->cc[i]));
 			continue;
 		}
 		if (asn_bsearch6(node->subnets, &ip, 0, node->count)) {
@@ -227,8 +227,8 @@ xt_asn_mt6(const struct sk_buff *skb, struct xt_action_param *par)
 	return info->flags & XT_asn_INV;
 }
 
-static bool asn_bsearch4(const struct asn_subnet4 *range,
-    uint32_t addr, int lo, int hi)
+static bool asn_bsearch4(const struct asn_subnet4 *range, uint32_t addr, int lo,
+			 int hi)
 {
 	int mid;
 
@@ -250,8 +250,7 @@ static bool asn_bsearch4(const struct asn_subnet4 *range,
 	return false;
 }
 
-static bool
-xt_asn_mt4(const struct sk_buff *skb, struct xt_action_param *par)
+static bool xt_asn_mt4(const struct sk_buff *skb, struct xt_action_param *par)
 {
 	const struct xt_asn_match_info *info = par->matchinfo;
 	const struct asn_country_kernel *node;
@@ -263,8 +262,9 @@ xt_asn_mt4(const struct sk_buff *skb, struct xt_action_param *par)
 	rcu_read_lock();
 	for (i = 0; i < info->count; i++) {
 		if ((node = info->mem[i].kernel) == NULL) {
-			printk(KERN_ERR "xt_asn: what the hell ?? '%c%c' isn't loaded into memory... skip it!\n",
-					COUNTRY(info->cc[i]));
+			printk(KERN_ERR "xt_asn: what the hell ?? '%c%c' isn't "
+					"loaded into memory... skip it!\n",
+			       COUNTRY(info->cc[i]));
 			continue;
 		}
 		if (asn_bsearch4(node->subnets, ip, 0, node->count)) {
@@ -286,12 +286,14 @@ static int xt_asn_mt_checkentry(const struct xt_mtchk_param *par)
 	for (i = 0; i < info->count; i++) {
 		node = find_node(info->cc[i], nfp2geo[par->family]);
 		if (node == NULL) {
-			node = asn_add_node((const void __user *)(unsigned long)info->mem[i].user,
-			       nfp2geo[par->family]);
+			node = asn_add_node(
+			    (const void __user *)(unsigned long)info->mem[i]
+				.user,
+			    nfp2geo[par->family]);
 			if (IS_ERR(node)) {
-				printk(KERN_ERR
-						"xt_asn: unable to load '%c%c' into memory: %ld\n",
-						COUNTRY(info->cc[i]), PTR_ERR(node));
+				printk(KERN_ERR "xt_asn: unable to load '%c%c' "
+						"into memory: %ld\n",
+				       COUNTRY(info->cc[i]), PTR_ERR(node));
 				return PTR_ERR(node);
 			}
 		}
@@ -323,35 +325,35 @@ static void xt_asn_mt_destroy(const struct xt_mtdtor_param *par)
 			/* Free up some memory if that node isn't used
 			 * anymore. */
 			asn_try_remove_node(node);
-		}
-		else
+		} else
 			/* Something strange happened. There's no memory allocated for this
 			 * country.  Please send this bug to the mailing list. */
-			printk(KERN_ERR
-					"xt_asn: What happened peejix ? What happened acidfu ?\n"
-					"xt_asn: please report this bug to the maintainers\n");
+			printk(KERN_ERR "xt_asn: What happened peejix ? What "
+					"happened acidfu ?\n"
+					"xt_asn: please report this bug to the "
+					"maintainers\n");
 }
 
 static struct xt_match xt_asn_match[] __read_mostly = {
 	{
-		.name       = "asn",
-		.revision   = 1,
-		.family     = NFPROTO_IPV6,
-		.match      = xt_asn_mt6,
-		.checkentry = xt_asn_mt_checkentry,
-		.destroy    = xt_asn_mt_destroy,
-		.matchsize  = sizeof(struct xt_asn_match_info),
-		.me         = THIS_MODULE,
+	    .name = "asn",
+	    .revision = 1,
+	    .family = NFPROTO_IPV6,
+	    .match = xt_asn_mt6,
+	    .checkentry = xt_asn_mt_checkentry,
+	    .destroy = xt_asn_mt_destroy,
+	    .matchsize = sizeof(struct xt_asn_match_info),
+	    .me = THIS_MODULE,
 	},
 	{
-		.name       = "asn",
-		.revision   = 1,
-		.family     = NFPROTO_IPV4,
-		.match      = xt_asn_mt4,
-		.checkentry = xt_asn_mt_checkentry,
-		.destroy    = xt_asn_mt_destroy,
-		.matchsize  = sizeof(struct xt_asn_match_info),
-		.me         = THIS_MODULE,
+	    .name = "asn",
+	    .revision = 1,
+	    .family = NFPROTO_IPV4,
+	    .match = xt_asn_mt4,
+	    .checkentry = xt_asn_mt_checkentry,
+	    .destroy = xt_asn_mt_destroy,
+	    .matchsize = sizeof(struct xt_asn_match_info),
+	    .me = THIS_MODULE,
 	},
 };
 

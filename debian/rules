@@ -4,6 +4,9 @@
 # Uncomment this to turn on verbose mode.
 #export DH_VERBOSE=1
 
+# Kernel build tree; override to build for a kernel other than the running one
+KDIR ?= /lib/modules/$(shell uname -r)/build
+
 # Enable hardening
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
@@ -11,7 +14,7 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export DEB_BUILD_OPTIONS = parallel=$(shell nproc)
 
 %:
-	dh $@ --with autotools-dev
+	dh $@
 
 override_dh_auto_configure:
 	./autogen.sh
@@ -19,7 +22,7 @@ override_dh_auto_configure:
 		--prefix=/usr \
 		--sysconfdir=/etc \
 		--localstatedir=/var \
-		--with-kbuild=/lib/modules/$$(uname -r)/build
+		--with-kbuild=$(KDIR)
 
 override_dh_auto_build:
 	dh_auto_build
@@ -27,7 +30,8 @@ override_dh_auto_build:
 	$(MAKE) -f Makefile.mans all || true
 
 override_dh_auto_install:
-	dh_auto_install
+	# several binary packages: without --destdir everything stays in debian/tmp
+	dh_auto_install --destdir=debian/xtables-addons-asn
 	# Install scripts
 	install -d $(CURDIR)/debian/xtables-addons-asn/usr/bin
 	install -m 755 asn/update-asndata.sh $(CURDIR)/debian/xtables-addons-asn/usr/bin/
