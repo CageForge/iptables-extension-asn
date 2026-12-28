@@ -107,6 +107,8 @@ jobs:
         test -f "$(pkg-config --variable=xtlibdir xtables)/libxt_asn.so"
         test -f /usr/local/bin/update-asndata.sh
         test -f /usr/local/bin/download-asndata.sh
+        test -x /usr/local/bin/nft-asn
+        test -x /usr/local/share/xt_asn/bgp_table_to_text.pl
 
   build-cmake:
     name: Build with CMake

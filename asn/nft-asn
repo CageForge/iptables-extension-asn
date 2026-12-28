@@ -13,7 +13,8 @@ import sys
 
 
 def asn(text):
-    number = int(text.upper().removeprefix("AS"))
+    match = re.fullmatch(r"(?:AS)?([0-9]+)", text, re.IGNORECASE)
+    number = int(match[1]) if match else 0
     if not 0 < number < 2**32:  # 0 is "not routed" in the data
         raise ValueError(text)
     return number
@@ -65,12 +66,12 @@ def main():
     except (OSError, EOFError, ValueError) as error:
         sys.exit(f"nft-asn: {args.file}: {error}")
 
-    # An unknown ASN or broken data must not silently empty a blocklist.
-    missing = [n for n in args.asns if not ranges[n, 4] and not ranges[n, 6]]
-    if missing:
-        sys.exit(f"nft-asn: no ranges in {args.file} for: " + ", ".join(f"AS{n}" for n in missing))
-
     families = {"ip": (4,), "ip6": (6,), "inet": (4, 6)}[args.table.split()[0]]
+    # An unknown ASN or broken data must not silently empty a blocklist.
+    missing = [n for n in args.asns if not any(ranges[n, v] for v in families)]
+    if missing:
+        sys.exit(f"nft-asn: no ranges for table {args.table} in {args.file}: " + ", ".join(f"AS{n}" for n in missing))
+
     print(f"add table {args.table}")
     for number in dict.fromkeys(args.asns):
         for version in families:

@@ -16,7 +16,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # iptoasn TSV with an overlapping and an adjacent range; project CSV with the same layout as update-asndata.sh
 printf '%s\t%s\t%s\tZZ\ttest\n' \
     192.0.2.0 192.0.2.127 64500  192.0.2.64 192.0.2.200 64500  192.0.2.201 192.0.2.255 64500 \
-    2001:db8:1:: 2001:db8:1::ffff 64500  198.51.100.0 198.51.100.255 64501 > "$tmp/data.tsv"
+    2001:db8:1:: 2001:db8:1::ffff 64500  198.51.100.0 198.51.100.255 64501  2001:db8:2:: 2001:db8:2::ffff 64502 > "$tmp/data.tsv"
 gzip -k "$tmp/data.tsv"
 echo '"203.0.113.0","203.0.113.255","3405803776","3405804031","4200000000","4200000000"' > "$tmp/data.csv"
 
@@ -45,6 +45,9 @@ for args in 'AS65000' 'AS0' 'AS64500 -t inet;flush'; do
     # shellcheck disable=SC2086
     if out=$("$tool" -f "$tmp/data.tsv" $args 2>/dev/null) || [ -n "$out" ]; then fail "accepted: $args"; fi
 done
+# an IPv6-only ASN has nothing for an IPv4 table
+if out=$("$tool" -f "$tmp/data.tsv" -t "ip asn" 64502 2>/dev/null) || [ -n "$out" ]; then fail "emptied IPv4 set"; fi
+"$tool" -f "$tmp/data.tsv" -t "ip6 asn" 64502 | nft -f - || fail "IPv6 table"
 head -c 40 "$tmp/data.tsv.gz" > "$tmp/cut.gz"
 if "$tool" -f "$tmp/cut.gz" 64500 >/dev/null 2>&1; then fail "accepted truncated gzip"; fi
 
